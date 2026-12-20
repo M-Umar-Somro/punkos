@@ -41,14 +41,11 @@ The key is set for the current PowerShell process and its child processes. If yo
 
 ### Use Ollama
 
-Install and start [Ollama](https://ollama.com/download). Run the provider check, then launch PunkOS from the same repository folder.
+Install and start [Ollama](https://ollama.com/download). Set `llm_provider` to `"ollama"` in your local `config.json`. Pull the configured model and launch PunkOS from the repository folder.
 
 ```powershell
 ollama pull qwen2.5:3b
-.\.venv\Scripts\python.exe check_provider.py --provider ollama --live --save
-if ($LASTEXITCODE -eq 0) {
-    .\.venv\Scripts\python.exe main.py
-}
+.\.venv\Scripts\python.exe main.py
 ```
 
 Try `Open Calculator and calculate 27 times 4` in the dashboard to check a desktop workflow.
