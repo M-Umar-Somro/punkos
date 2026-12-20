@@ -1,0 +1,254 @@
+{
+  "plugin_id": "vscode",
+  "app_name": "Visual Studio Code",
+  "version": "1.1.0",
+  "description": "Expert knowledge for Visual Studio Code: file navigation, terminal control, search and replace, and the command palette.",
+  "author": "PunkOS core team",
+  "match_windows": [
+    "Visual Studio Code",
+    "- Code"
+  ],
+  "workflows": [
+    {
+      "name": "open_file_by_name",
+      "description": "Open a file using the Quick Open palette rather than navigating the explorer tree.",
+      "trigger_patterns": [
+        "open file",
+        "go to file",
+        "find file"
+      ],
+      "steps": [
+        {
+          "action_type": "key",
+          "text": "ctrl+p",
+          "target_hint": "",
+          "description": "Open Quick Open",
+          "parameter": ""
+        },
+        {
+          "action_type": "wait",
+          "text": "",
+          "target_hint": "",
+          "description": "Let the palette render",
+          "parameter": ""
+        },
+        {
+          "action_type": "type",
+          "text": "",
+          "target_hint": "",
+          "description": "Type the file name from the user's goal",
+          "parameter": "file_name"
+        },
+        {
+          "action_type": "key",
+          "text": "enter",
+          "target_hint": "",
+          "description": "Open the highlighted result",
+          "parameter": ""
+        }
+      ],
+      "execution_count": 0,
+      "success_count": 0,
+      "success_rate": 0.0
+    },
+    {
+      "name": "run_command_palette",
+      "description": "Execute any VS Code command by name through the command palette.",
+      "trigger_patterns": [
+        "command palette",
+        "run command"
+      ],
+      "steps": [
+        {
+          "action_type": "key",
+          "text": "ctrl+shift+p",
+          "target_hint": "",
+          "description": "Open the command palette",
+          "parameter": ""
+        },
+        {
+          "action_type": "wait",
+          "text": "",
+          "target_hint": "",
+          "description": "Let the palette render",
+          "parameter": ""
+        },
+        {
+          "action_type": "type",
+          "text": "",
+          "target_hint": "",
+          "description": "Type the command name",
+          "parameter": "command_name"
+        },
+        {
+          "action_type": "key",
+          "text": "enter",
+          "target_hint": "",
+          "description": "Run it",
+          "parameter": ""
+        }
+      ],
+      "execution_count": 0,
+      "success_count": 0,
+      "success_rate": 0.0
+    },
+    {
+      "name": "toggle_terminal",
+      "description": "Show or hide the integrated terminal.",
+      "trigger_patterns": [
+        "terminal",
+        "open terminal"
+      ],
+      "steps": [
+        {
+          "action_type": "key",
+          "text": "ctrl+`",
+          "target_hint": "",
+          "description": "Toggle the integrated terminal",
+          "parameter": ""
+        },
+        {
+          "action_type": "wait",
+          "text": "",
+          "target_hint": "",
+          "description": "Let the terminal attach",
+          "parameter": ""
+        }
+      ],
+      "execution_count": 0,
+      "success_count": 0,
+      "success_rate": 0.0
+    },
+    {
+      "name": "find_in_all_files",
+      "description": "Search across the whole workspace instead of the current file.",
+      "trigger_patterns": [
+        "search in files",
+        "find in project",
+        "search project"
+      ],
+      "steps": [
+        {
+          "action_type": "key",
+          "text": "ctrl+shift+f",
+          "target_hint": "",
+          "description": "Open workspace search",
+          "parameter": ""
+        },
+        {
+          "action_type": "wait",
+          "text": "",
+          "target_hint": "",
+          "description": "Let the search pane focus",
+          "parameter": ""
+        },
+        {
+          "action_type": "type",
+          "text": "",
+          "target_hint": "",
+          "description": "Type the search term",
+          "parameter": "search_term"
+        },
+        {
+          "action_type": "key",
+          "text": "enter",
+          "target_hint": "",
+          "description": "Run the search",
+          "parameter": ""
+        }
+      ],
+      "execution_count": 0,
+      "success_count": 0,
+      "success_rate": 0.0
+    },
+    {
+      "name": "save_all_files",
+      "description": "Persist every modified editor.",
+      "trigger_patterns": [
+        "save all",
+        "save everything"
+      ],
+      "steps": [
+        {
+          "action_type": "key",
+          "text": "ctrl+k",
+          "target_hint": "",
+          "description": "Start the save-all chord",
+          "parameter": ""
+        },
+        {
+          "action_type": "key",
+          "text": "s",
+          "target_hint": "",
+          "description": "Complete Ctrl+K S",
+          "parameter": ""
+        }
+      ],
+      "execution_count": 0,
+      "success_count": 0,
+      "success_rate": 0.0
+    },
+    {
+      "name": "create_code_file",
+      "description": "Create a new file with user-supplied content and save to the requested full path. Inspect each resulting screen; do not restart completed steps.",
+      "trigger_patterns": [
+        "create",
+        "new file",
+        "write code",
+        "python file"
+      ],
+      "steps": [
+        {
+          "action_type": "key",
+          "text": "ctrl+n",
+          "target_hint": "",
+          "description": "Create a new document without replacing existing work",
+          "parameter": ""
+        },
+        {
+          "action_type": "type",
+          "text": "",
+          "target_hint": "",
+          "description": "Focus the observed editor and enter the content requested by the user",
+          "parameter": "requested_content"
+        },
+        {
+          "action_type": "key",
+          "text": "ctrl+shift+s",
+          "target_hint": "",
+          "description": "Open Save As after inspecting editor contents; use mouse menu instead if requested",
+          "parameter": ""
+        },
+        {
+          "action_type": "wait",
+          "text": "",
+          "target_hint": "",
+          "description": "Inspect Save As and locate File name",
+          "parameter": ""
+        },
+        {
+          "action_type": "type",
+          "text": "",
+          "target_hint": "",
+          "description": "Enter the exact full path in the observed File name field",
+          "parameter": "output_full_path"
+        },
+        {
+          "action_type": "key",
+          "text": "enter",
+          "target_hint": "",
+          "description": "Save only if permitted by interaction policy; inspect any conflict dialog and verify output",
+          "parameter": ""
+        }
+      ],
+      "execution_count": 0,
+      "success_count": 0,
+      "success_rate": 0.0
+    }
+  ],
+  "knowledge_base": [
+    "reference.txt"
+  ],
+  "is_active": true,
+  "installed_at": ""
+}

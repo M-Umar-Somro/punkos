@@ -1,0 +1,38 @@
+# LLM clients
+ollama>=0.4.0           # Primary: local LLM via Ollama
+anthropic>=0.40.0       # Optional fallback: Claude API
+httpx>=0.27.0          # Gemini and Grok REST APIs
+jsonschema>=4.22.0     # Validate cloud decisions before execution
+
+# Screen capture & input (Weeks 1-2)
+mss>=9.0.1
+pyautogui>=0.9.54
+Pillow>=10.0.0
+
+# Windows accessibility tree (Weeks 1-2)
+uiautomation>=2.0.20 ; sys_platform == 'win32'
+pywin32>=306 ; sys_platform == 'win32'
+
+# UI (Week 2-3)
+PyQt6>=6.6.0
+
+# M6 File Search (Week 3)
+sentence-transformers>=2.7.0
+numpy>=1.24.0
+PyPDF2>=3.0.0
+python-docx>=1.0.0
+
+# Voice input (Week 3)
+faster-whisper>=1.0.0
+sounddevice>=0.4.6
+scipy>=1.11
+
+# M7 Web Agent (Playwright). After installing, also run:
+#     playwright install chromium
+playwright>=1.44.0
+
+# Clipboard access for reliable unicode typing (M5)
+pyperclip>=1.8.2
+
+# Utilities
+python-dotenv>=1.0.0

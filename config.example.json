@@ -1,0 +1,59 @@
+{
+    "llm_provider": "gemini",
+    "gemini": {
+        "model": "gemini-3.5-flash-lite",
+        "connect_timeout": 45,
+        "use_vision": true,
+        "vision_for_actions": false
+    },
+    "ollama": {
+        "host": "http://127.0.0.1:11434",
+        "model": "qwen2.5:3b",
+        "use_vision": false
+    },
+    "agent": {
+        "max_steps_per_task": 20,
+        "max_consecutive_failures": 3,
+        "max_elements": 40,
+        "screenshot_max_dimension": 1024,
+        "step_delay_seconds": 0.3,
+        "use_planning_phase": true,
+        "use_memory_recall": false
+    },
+    "safety": {
+        "authorized_directories": [],
+        "blocked_paths": [],
+        "confirm_medium_risk": true
+    },
+    "sandbox": {
+        "enabled": true,
+        "backend": "subprocess"
+    },
+    "web": {
+        "enabled": true,
+        "browser": "chromium",
+        "headless": false,
+        "max_tabs": 5,
+        "navigation_timeout_ms": 30000,
+        "download_dir": "data/downloads"
+    },
+    "memory": {
+        "db_path": "data/memory/memory.db"
+    },
+    "plugins": {
+        "directory": "data/plugins",
+        "require_validation": true
+    },
+    "history": {
+        "db_path": "data/history/punkos.db"
+    },
+    "audit": {
+        "db_path": "data/history/audit.db"
+    },
+    "file_search": {
+        "db_path": "data/history/file_index.db"
+    },
+    "ui": {
+        "theme": "dark"
+    }
+}

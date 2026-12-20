@@ -1,0 +1,31 @@
+# Machine-local settings and credentials
+config.json
+.env
+.env.*
+*.pem
+*.key
+
+# Python and editor files
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.uv-cache/
+.uv-python/
+.vscode/
+.idea/
+*.egg-info/
+build/
+dist/
+
+# Runtime data and user files
+data/history/
+data/memory/
+data/downloads/
+data/plugins/*/knowledge/
+*.db
+*.db-*
+*.sqlite*
+*.log
+perception_debug.png

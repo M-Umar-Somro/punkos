@@ -1,0 +1,148 @@
+{
+  "plugin_id": "notepad",
+  "app_name": "Notepad",
+  "version": "1.0.0",
+  "description": "Expert knowledge for Windows Notepad: writing, saving, and find/replace. Used as the reference plugin for demos because Notepad ships on every Windows machine.",
+  "author": "PunkOS core team",
+  "match_windows": [
+    "Notepad"
+  ],
+  "workflows": [
+    {
+      "name": "write_and_save",
+      "description": "Type text into a new document and save it with a chosen name.",
+      "trigger_patterns": [
+        "write and save",
+        "save the note",
+        "create a note"
+      ],
+      "steps": [
+        {
+          "action_type": "type",
+          "text": "",
+          "target_hint": "",
+          "description": "Type the body text",
+          "parameter": "body_text"
+        },
+        {
+          "action_type": "key",
+          "text": "ctrl+s",
+          "target_hint": "",
+          "description": "Open the Save dialog",
+          "parameter": ""
+        },
+        {
+          "action_type": "wait",
+          "text": "",
+          "target_hint": "",
+          "description": "Let the Save dialog appear",
+          "parameter": ""
+        },
+        {
+          "action_type": "type",
+          "text": "",
+          "target_hint": "",
+          "description": "Type the file name",
+          "parameter": "file_name"
+        },
+        {
+          "action_type": "key",
+          "text": "enter",
+          "target_hint": "",
+          "description": "Save",
+          "parameter": ""
+        }
+      ],
+      "execution_count": 0,
+      "success_count": 0,
+      "success_rate": 0.0
+    },
+    {
+      "name": "find_and_replace",
+      "description": "Replace every occurrence of one string with another.",
+      "trigger_patterns": [
+        "replace",
+        "find and replace"
+      ],
+      "steps": [
+        {
+          "action_type": "key",
+          "text": "ctrl+h",
+          "target_hint": "",
+          "description": "Open Replace",
+          "parameter": ""
+        },
+        {
+          "action_type": "wait",
+          "text": "",
+          "target_hint": "",
+          "description": "Let the dialog appear",
+          "parameter": ""
+        },
+        {
+          "action_type": "type",
+          "text": "",
+          "target_hint": "",
+          "description": "Type the search string",
+          "parameter": "search_text"
+        },
+        {
+          "action_type": "key",
+          "text": "tab",
+          "target_hint": "",
+          "description": "Move to the replacement field",
+          "parameter": ""
+        },
+        {
+          "action_type": "type",
+          "text": "",
+          "target_hint": "",
+          "description": "Type the replacement",
+          "parameter": "replacement_text"
+        },
+        {
+          "action_type": "click",
+          "text": "",
+          "target_hint": "Replace All",
+          "description": "Apply to all matches",
+          "parameter": ""
+        }
+      ],
+      "execution_count": 0,
+      "success_count": 0,
+      "success_rate": 0.0
+    },
+    {
+      "name": "select_all_and_clear",
+      "description": "Empty the document.",
+      "trigger_patterns": [
+        "clear the document",
+        "erase everything"
+      ],
+      "steps": [
+        {
+          "action_type": "key",
+          "text": "ctrl+a",
+          "target_hint": "",
+          "description": "Select all text",
+          "parameter": ""
+        },
+        {
+          "action_type": "key",
+          "text": "delete",
+          "target_hint": "",
+          "description": "Delete the selection",
+          "parameter": ""
+        }
+      ],
+      "execution_count": 0,
+      "success_count": 0,
+      "success_rate": 0.0
+    }
+  ],
+  "knowledge_base": [
+    "reference.txt"
+  ],
+  "is_active": false,
+  "installed_at": ""
+}
