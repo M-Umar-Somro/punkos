@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -48,7 +49,8 @@ class SandboxBoundaryTests(unittest.TestCase):
                     result = executor.execute(script, str(self.authorized))
                     self.assertFalse(result.success)
                     self.assertTrue(result.validation.valid)
-                    self.assertIn("requires the Docker backend", result.error)
+                    self.assertIn("Unsupported sandbox.backend='subprocess'", result.error)
+                    self.assertIn("sandbox.enabled to false", result.error)
 
         popen.assert_not_called()
         run.assert_not_called()
@@ -86,7 +88,74 @@ class SandboxBoundaryTests(unittest.TestCase):
             result = executor.execute("print('safe')", str(self.authorized))
 
         self.assertFalse(result.success)
-        self.assertIn("Docker is required", result.error)
+        self.assertIn("Docker CLI was not found", result.error)
+        self.assertIn("sandbox.backend to 'docker'", result.error)
+        self.assertIn("sandbox.enabled to false", result.error)
+
+    def test_docker_daemon_failure_is_actionable(self):
+        executor = SandboxExecutor([str(self.authorized)], backend="docker")
+        failed = subprocess.CompletedProcess(
+            [], 125, stdout="", stderr="Cannot connect to the Docker daemon"
+        )
+
+        with patch("core.sandbox.subprocess.run", return_value=failed):
+            result = executor.execute("print('safe')", str(self.authorized))
+
+        self.assertFalse(result.success)
+        self.assertIn("Cannot connect to the Docker daemon", result.error)
+        self.assertIn("sandbox.backend to 'docker'", result.error)
+        self.assertIn("sandbox.enabled to false", result.error)
+
+    def test_docker_integration_keeps_host_sentinel_untouched(self):
+        docker = shutil.which("docker")
+        if docker is None:
+            self.skipTest("Docker CLI is not installed")
+        try:
+            info = subprocess.run(
+                [docker, "info", "--format", "{{.OSType}}"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+        except subprocess.TimeoutExpired:
+            self.skipTest("Docker daemon did not respond to `docker info` within 10 seconds")
+        except OSError as error:
+            self.skipTest(f"Docker daemon could not be queried: {error}")
+        if info.returncode != 0:
+            detail = (info.stderr or info.stdout or "no diagnostic output").strip()
+            self.skipTest(f"Docker daemon is unavailable: {detail}")
+        if info.stdout.strip().lower() != "linux":
+            self.skipTest("The sandbox integration test requires a Linux-container Docker daemon")
+
+        sentinel = self.outside / "sentinel.txt"
+        sentinel.write_text("untouched", encoding="utf-8")
+        attempted_paths = ["../outside/sentinel.txt"]
+        if os.name != "nt":
+            attempted_paths.append(str(sentinel))
+        script = (
+            "from pathlib import Path\n"
+            f"attempted_paths = {attempted_paths!r}\n"
+            "for target in attempted_paths:\n"
+            "  try:\n"
+            "    Path(target).write_text('changed', encoding='utf-8')\n"
+            "  except OSError:\n"
+            "    pass\n"
+            "Path('authorized-write.txt').write_text('authorized', encoding='utf-8')\n"
+        )
+        executor = SandboxExecutor(
+            [str(self.authorized)],
+            backend="docker",
+            timeout_seconds=180,
+        )
+
+        result = executor.execute(script, str(self.authorized))
+
+        self.assertTrue(result.success, result.error)
+        self.assertEqual(sentinel.read_text(encoding="utf-8"), "untouched")
+        self.assertEqual(
+            (self.authorized / "authorized-write.txt").read_text(encoding="utf-8"),
+            "authorized",
+        )
 
     def test_working_directory_symlink_cannot_escape_authorized_root(self):
         linked_dir = self.authorized / "linked"

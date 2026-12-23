@@ -26,7 +26,10 @@ Copy the configuration template only on first setup. The `safety.authorized_dire
 
 Generated Python scripts run only through the Docker sandbox. Docker must be
 installed, running, and available on `PATH`; if it is unavailable, script
-execution is disabled rather than falling back to a host process. The sandbox
+execution fails closed rather than falling back to a host process. When
+upgrading an existing `config.json`, change `sandbox.backend` from
+`"subprocess"` to `"docker"` and ensure Docker is available, or set
+`sandbox.enabled` to `false` to disable generated-script execution. The sandbox
 mounts only the selected authorized working directory and treats AST checks as
 screening, not isolation.
 

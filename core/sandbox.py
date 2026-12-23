@@ -61,6 +61,11 @@ FORBIDDEN_IMPORTS = {
     "pty", "platform", "sysconfig", "winreg", "msvcrt",
 }
 
+DOCKER_SETUP_GUIDANCE = (
+    "Set sandbox.backend to 'docker' and ensure Docker is installed and running, "
+    "or set sandbox.enabled to false to disable generated-script execution."
+)
+
 
 @dataclass
 class ValidationResult:
@@ -231,10 +236,7 @@ class SandboxExecutor:
             return result
 
         if self.backend != "docker":
-            error = (
-                "Sandbox execution requires the Docker backend; refusing to run "
-                "generated code on the host"
-            )
+            error = f"Unsupported sandbox.backend={self.backend!r}. {DOCKER_SETUP_GUIDANCE}"
             if self.audit_log is not None:
                 self.audit_log.record(
                     event="sandbox_rejected",
@@ -320,6 +322,13 @@ class SandboxExecutor:
                 encoding="utf-8", errors="replace",
                 timeout=self.timeout_seconds + 10,   # docker startup overhead
             )
+            if proc.returncode == 125:
+                docker_error = (proc.stderr or "Docker could not start the container").strip()
+                return ExecutionResult(
+                    success=False,
+                    error=f"{docker_error}. {DOCKER_SETUP_GUIDANCE}",
+                    exit_code=proc.returncode,
+                )
             return ExecutionResult(
                 success=proc.returncode == 0,
                 output=proc.stdout or "",
@@ -336,7 +345,7 @@ class SandboxExecutor:
         except FileNotFoundError:
             return ExecutionResult(
                 success=False,
-                error="Docker is required for sandboxed script execution but was not found on PATH",
+                error=f"Docker CLI was not found on PATH. {DOCKER_SETUP_GUIDANCE}",
                 exit_code=-1,
             )
         except Exception as e:
