@@ -24,6 +24,12 @@ Copy-Item config.example.json config.json
 
 Copy the configuration template only on first setup. The `safety.authorized_directories` list starts empty. Add the full paths of folders you want PunkOS to access for file tasks.
 
+Generated Python scripts run only through the Docker sandbox. Docker must be
+installed, running, and available on `PATH`; if it is unavailable, script
+execution is disabled rather than falling back to a host process. The sandbox
+mounts only the selected authorized working directory and treats AST checks as
+screening, not isolation.
+
 ### Use Gemini
 
 ```powershell

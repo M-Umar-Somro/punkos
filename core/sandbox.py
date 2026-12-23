@@ -6,28 +6,20 @@ files, sort a Downloads folder — driving the GUI one click at a time is
 hopeless. The agent writes a Python script instead and we run it under
 restrictions.
 
-Defence in depth, in order:
+Security boundary:
 
-  1. AST validation (always). The generated script is parsed and walked before
-     it is ever executed. Imports outside the whitelist, calls to os.system /
-     subprocess / eval / exec / __import__, network modules, and writes outside
-     the authorized directory are all rejected statically.
-  2. Isolation. Two backends:
-       - "docker"     : full container, --network none, cpu/memory caps,
-                        authorized dir bind-mounted, destroyed after the run
-                        (matches the SDS spec exactly).
-       - "subprocess" : separate interpreter with a scrubbed environment, a cwd
-                        pinned to the authorized directory, and a hard timeout.
-                        The default, because it needs no Docker install.
-  3. Timeout + teardown. 30s default; the container/process is killed and
-     removed even on timeout (SEC-7, REL-6).
+  1. AST validation is only a screening layer. It can reject suspicious syntax,
+     but it cannot contain traversal, pathlib, or dynamic-path operations.
+  2. Generated scripts run only in Docker. The container has no network, a
+     read-only root filesystem, no Linux capabilities, resource limits, and
+     only the resolved authorized working directory mounted writable. The
+     script itself is mounted read-only.
+  3. If Docker is not configured or cannot start, execution fails closed. The
+     host subprocess backend is intentionally unsupported because it shares
+     the user's filesystem permissions.
 
-Honest limitation: the subprocess backend is NOT a true security boundary — a
-sufficiently clever script could still escape it, since it shares the host
-kernel and filesystem namespace. AST validation is what actually carries the
-weight there. Use the docker backend for real isolation. This is stated plainly
-rather than papered over because overstating a sandbox is worse than not
-having one.
+Docker and its daemon remain part of the trusted computing base; container
+runtime vulnerabilities are outside this module's guarantees.
 """
 from __future__ import annotations
 
@@ -35,7 +27,6 @@ import ast
 import hashlib
 import os
 import subprocess
-import sys
 import tempfile
 import time
 import uuid
@@ -95,8 +86,10 @@ class ScriptValidator(ast.NodeVisitor):
     """Walks the AST and collects every policy violation it finds."""
 
     def __init__(self, authorized_dirs: Sequence[str]):
-        self.authorized_dirs = [os.path.normcase(os.path.abspath(os.path.expanduser(d)))
-                                for d in authorized_dirs]
+        self.authorized_dirs = [
+            os.path.normcase(os.path.realpath(os.path.abspath(os.path.expanduser(d))))
+            for d in authorized_dirs
+        ]
         self.violations: list[str] = []
 
     # -------------------- imports --------------------
@@ -146,7 +139,7 @@ class ScriptValidator(ast.NodeVisitor):
         """Reject writes to a literal path outside the authorized directories.
 
         Non-literal paths (variables, f-strings) cannot be resolved statically;
-        those are contained by the runtime cwd/mount restriction instead.
+        Docker, not this check, confines their access to host files.
         """
         mode = "r"
         if len(node.args) >= 2 and isinstance(node.args[1], ast.Constant):
@@ -163,7 +156,7 @@ class ScriptValidator(ast.NodeVisitor):
 
         path = str(node.args[0].value)
         if not os.path.isabs(path):
-            return   # relative to the pinned cwd, which is already authorized
+            return   # Docker confines relative paths to the mounted host directory
 
         norm = os.path.normcase(os.path.abspath(path))
         if not any(self._within(norm, d) for d in self.authorized_dirs):
@@ -197,14 +190,17 @@ class SandboxExecutor:
     def __init__(
         self,
         authorized_dirs: Sequence[str],
-        backend: str = "subprocess",
+        backend: str = "docker",
         docker_image: str = "python:3.11-slim",
         timeout_seconds: int = 30,
         memory_limit_mb: int = 256,
         cpu_limit: float = 0.5,
         audit_log=None,
     ):
-        self.authorized_dirs = [os.path.abspath(os.path.expanduser(d)) for d in authorized_dirs]
+        self.authorized_dirs = [
+            os.path.realpath(os.path.abspath(os.path.expanduser(d)))
+            for d in authorized_dirs
+        ]
         self.backend = backend
         self.docker_image = docker_image
         self.timeout_seconds = timeout_seconds
@@ -234,6 +230,24 @@ class SandboxExecutor:
                 )
             return result
 
+        if self.backend != "docker":
+            error = (
+                "Sandbox execution requires the Docker backend; refusing to run "
+                "generated code on the host"
+            )
+            if self.audit_log is not None:
+                self.audit_log.record(
+                    event="sandbox_rejected",
+                    detail=f"script {script_hash[:16]} rejected: {error}",
+                    metadata={"script_sha256": script_hash, "violations": [error]},
+                )
+            return ExecutionResult(
+                success=False,
+                error=error,
+                script_sha256=script_hash,
+                validation=validation,
+            )
+
         cwd = self._resolve_working_dir(working_dir)
         if cwd is None:
             return ExecutionResult(
@@ -244,10 +258,7 @@ class SandboxExecutor:
             )
 
         start = time.monotonic()
-        if self.backend == "docker":
-            result = self._run_docker(script, cwd)
-        else:
-            result = self._run_subprocess(script, cwd)
+        result = self._run_docker(script, cwd)
         result.execution_time = time.monotonic() - start
         result.script_sha256 = script_hash
         result.validation = validation
@@ -261,77 +272,27 @@ class SandboxExecutor:
 
     def _resolve_working_dir(self, working_dir: Optional[str]) -> Optional[str]:
         if working_dir:
-            target = os.path.abspath(os.path.expanduser(working_dir))
+            target = os.path.realpath(os.path.abspath(os.path.expanduser(working_dir)))
+            if not os.path.isdir(target):
+                return None
             for d in self.authorized_dirs:
                 try:
-                    if os.path.commonpath([os.path.normcase(target),
-                                           os.path.normcase(d)]) == os.path.normcase(d):
+                    target_norm = os.path.normcase(target)
+                    dir_norm = os.path.normcase(d)
+                    if os.path.commonpath([target_norm, dir_norm]) == dir_norm:
                         return target
                 except ValueError:
                     continue
             return None
         for d in self.authorized_dirs:
             if os.path.isdir(d):
-                return d
+                return os.path.realpath(d)
         return None
 
     # -------------------- backends --------------------
 
-    def _run_subprocess(self, script: str, cwd: str) -> ExecutionResult:
-        """Isolated child interpreter: scrubbed env, pinned cwd, hard timeout."""
-        tmp = Path(tempfile.gettempdir()) / f"punkos_sandbox_{uuid.uuid4().hex}.py"
-        tmp.write_text(script, encoding="utf-8")
-
-        # Minimal environment — no inherited API keys or user secrets (SEC-4).
-        env = {
-            "PATH": os.environ.get("PATH", ""),
-            "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
-            "PYTHONIOENCODING": "utf-8",
-            "PYTHONDONTWRITEBYTECODE": "1",
-        }
-
-        proc = None
-        try:
-            proc = subprocess.Popen(
-                [sys.executable, "-I", "-S", "-X", "utf8", str(tmp)],
-                cwd=cwd,
-                env=env,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-            )
-            stdout, stderr = proc.communicate(timeout=self.timeout_seconds)
-            return ExecutionResult(
-                success=proc.returncode == 0,
-                output=stdout or "",
-                error=stderr or "",
-                exit_code=proc.returncode,
-            )
-        except subprocess.TimeoutExpired:
-            # REL-6 / SEC-7: kill it, leave nothing orphaned.
-            if proc is not None:
-                proc.kill()
-                try:
-                    proc.communicate(timeout=5)
-                except Exception:
-                    pass
-            return ExecutionResult(
-                success=False,
-                error=f"Script exceeded the {self.timeout_seconds}s timeout and was terminated",
-                exit_code=-1,
-            )
-        except Exception as e:
-            return ExecutionResult(success=False, error=f"Sandbox launch failed: {e}", exit_code=-1)
-        finally:
-            try:
-                tmp.unlink()
-            except OSError:
-                pass
-
     def _run_docker(self, script: str, cwd: str) -> ExecutionResult:
-        """Full container isolation per SDS 4.3.2."""
+        """Run a script in the constrained Docker container."""
         tmp_dir = Path(tempfile.mkdtemp(prefix="punkos_sandbox_"))
         script_path = tmp_dir / "task.py"
         script_path.write_text(script, encoding="utf-8")
@@ -343,6 +304,8 @@ class SandboxExecutor:
             "--network", "none",                                  # SEC-1: no network
             f"--memory={self.memory_limit_mb}m",
             f"--cpus={self.cpu_limit}",
+            "--cap-drop=ALL",
+            "--read-only",
             "--security-opt", "no-new-privileges",
             "-v", f"{cwd}:/workspace:rw",                         # only the authorized dir
             "-v", f"{tmp_dir}:/script:ro",
@@ -373,8 +336,7 @@ class SandboxExecutor:
         except FileNotFoundError:
             return ExecutionResult(
                 success=False,
-                error="Docker is not installed or not on PATH. "
-                      "Set sandbox.backend to 'subprocess' in config.json.",
+                error="Docker is required for sandboxed script execution but was not found on PATH",
                 exit_code=-1,
             )
         except Exception as e:
@@ -403,10 +365,11 @@ class SandboxExecutor:
 
 CODE_GENERATION_PROMPT = """You write short, safe Python scripts for file operations.
 
-HARD RULES — a script breaking any of these is rejected before it runs:
+Scripts are screened before execution; only Docker enforces the host filesystem
+boundary:
   - You may ONLY import: {allowed}
   - NEVER use: subprocess, socket, requests, urllib, eval, exec, __import__, os.system
-  - NEVER write to a path outside: {authorized}
+  - Keep reads and writes to: {authorized}
   - The script's working directory is already set to the target folder. Use
     relative paths, or paths under the authorized directory.
   - Print a one-line summary of what you changed so the user gets feedback.

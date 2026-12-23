@@ -22,7 +22,8 @@ already do, every step still passes the M9 safety classifier, and validation is
 a schema check we can actually enforce — no signing infrastructure required.
 
 Plugins that genuinely need custom code can ship a Python script and run it
-through core/sandbox.py, which is already AST-validated and isolated.
+through core/sandbox.py. Scripts run only in Docker; AST validation is a
+screening layer, not a filesystem security boundary.
 """
 from __future__ import annotations
 

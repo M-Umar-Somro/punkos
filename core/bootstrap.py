@@ -131,7 +131,7 @@ def build_subsystems(
         if sb_cfg.get("enabled", True):
             subs.sandbox = SandboxExecutor(
                 authorized_dirs=authorized,
-                backend=sb_cfg.get("backend", "subprocess"),
+                backend=sb_cfg.get("backend", "docker"),
                 docker_image=sb_cfg.get("docker_image", "python:3.11-slim"),
                 timeout_seconds=sb_cfg.get("timeout_seconds", 30),
                 memory_limit_mb=sb_cfg.get("memory_limit_mb", 256),
